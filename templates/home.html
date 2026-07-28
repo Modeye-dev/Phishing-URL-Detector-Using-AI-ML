@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- Main Section -->
+<div id="home" class="pt-32 pb-16 px-4 max-w-5xl mx-auto text-center fade">
+  <div style="position:relative; width:100%; height:200px; margin-bottom: 20px;">
+    <div style="position:relative; z-index:5;">
+      <h1 class="text-6xl font-bold mb-4 theme-text-primary">PhishGuard AI</h1>
+      <h2 class="text-2xl mb-6 theme-text-muted">AI-powered Phishing URL Detector</h2>
+      <p class="theme-text-muted mb-8 text-lg">Protect yourself from phishing, scams, and malicious websites —
+        instantly.</p>
+    </div>
+  </div>
+  <div class="theme-card theme-border rounded-2xl shadow-lg p-8 glow-effect" style="position:relative; z-index:10;">
+    <h3 class="text-2xl font-bold mb-6 text-left">Scan a URL</h3>
+    <div class="flex gap-3 mb-6">
+      <input id="url" type="text" placeholder="https://example.com/suspicious-link"
+        class="flex-1 p-4 rounded-xl theme-input outline-none">
+      <button onclick="checkURL()" id="scanBtn"
+        class="btn-primary px-8 py-3 rounded-xl font-semibold transition whitespace-nowrap">
+        <i class="fas fa-search"></i> Scan
+      </button>
+    </div>
+    <div id="result" class="min-h-[80px]"></div>
+  </div>
+</div>
+
+<!-- Stats Section -->
+<div id="stats" class="py-20 theme-muted-bg text-center fade">
+  <h2 class="text-3xl font-bold mb-12">Performance Metrics</h2>
+  <div class="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto px-4">
+    <div class="theme-card rounded-2xl shadow p-6">
+      <div class="text-4xl font-bold theme-text-primary mb-2">98.1%</div>
+      <p class="theme-text-muted"><i class="fas fa-chart-line"></i> Accuracy</p>
+    </div>
+    <div class="theme-card rounded-2xl shadow p-6">
+      <div class="text-4xl font-bold theme-text-primary mb-2">1.1M+</div>
+      <p class="theme-text-muted"><i class="fas fa-database"></i> URLs Trained</p>
+    </div>
+    <div class="theme-card rounded-2xl shadow p-6">
+      <div class="text-4xl font-bold theme-text-primary mb-2">&lt;0.5s</div>
+      <p class="theme-text-muted"><i class="fas fa-bolt"></i> Scan Time</p>
+    </div>
+  </div>
+</div>
+
+<!-- Tips Section -->
+<div id="tips" class="py-16 px-4 max-w-5xl mx-auto fade">
+  <div class="theme-card rounded-2xl p-8 theme-border">
+    <h3 class="text-2xl font-bold theme-text-primary mb-6"><i class="fas fa-lightbulb text-yellow-500"></i> Security
+      Tips</h3>
+    <ul class="space-y-4 theme-text-primary text-left">
+      <li>✅ Always verify HTTPS before entering any credentials or personal information.</li>
+      <li>✅ Be cautious with long or strange-looking links, especially from unknown sources.</li>
+      <li>✅ Avoid clicking on links from emails or messages claiming urgent action is required.</li>
+      <li>✅ Double-check domain spellings — phishing often uses similar names (paypa1.com vs paypal.com).</li>
+      <li>✅ When in doubt, manually type the website address instead of clicking links.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+  async function checkURL() {
+    const url = document.getElementById("url").value.trim();
+    const resDiv = document.getElementById("result");
+    const btn = document.getElementById("scanBtn");
+
+    if (!url) { resDiv.innerHTML = "<p class='text-red-500 text-left'>Please enter a URL.</p>"; return; }
+
+    resDiv.innerHTML = `
+    <div class='theme-card theme-border rounded-xl p-6 text-center'>
+      <i class='fas fa-spinner spinner text-4xl mb-4' style='color:var(--color-primary)'></i>
+      <p class='theme-text-primary font-semibold text-lg'>Analyzing URL...</p>
+      <p class='theme-text-muted text-sm mt-2'>This may take a few seconds</p>
+    </div>`;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner spinner"></i> Scanning...';
+
+    await new Promise(r => setTimeout(r, 2000));
+
+    const response = await fetch("/predict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url })
+    });
+    const data = await response.json();
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-search"></i> Scan';
+
+    if (data.prediction === 1) {
+      const safetyScore = Math.round((1 - data.confidence) * 100);
+
+      // Generate enhanced reason cards with severity badges
+      const severityColors = {
+        'critical': 'bg-red-100 text-red-800 border-red-200 dark:bg-red-900/20 dark:text-red-300 dark:border-red-800',
+        'high': 'bg-orange-100 text-orange-800 border-orange-200 dark:bg-orange-900/20 dark:text-orange-300 dark:border-orange-800',
+        'medium': 'bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-900/20 dark:text-yellow-300 dark:border-yellow-800',
+        'low': 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-800'
+      };
+
+      const reasons = data.reasons.map((r, i) => {
+        const severityColor = severityColors[r.severity] || 'bg-gray-100 text-gray-800 border-gray-200';
+
+        return `
+          <div class="theme-card theme-border rounded-lg p-4 mb-3">
+            <div class="flex items-start gap-3">
+              <div class="text-2xl">${r.icon}</div>
+              <div class="flex-1">
+                <div class="flex items-center gap-2 mb-2 flex-wrap">
+                  <h5 class="font-bold theme-text-primary">${r.title}</h5>
+                  <span class="text-xs px-2 py-1 rounded-full ${severityColor} border font-semibold uppercase">${r.severity}</span>
+                </div>
+                <p class="text-sm theme-text-muted mb-2">${r.explanation}</p>
+                <details class="text-xs theme-text-muted">
+                  <summary class="cursor-pointer hover:underline font-semibold mb-1">Learn more...</summary>
+                  <div class="mt-2 space-y-2 pl-4 border-l-2 border-gray-300 dark:border-gray-600">
+                    <p><strong>Why it's dangerous:</strong> ${r.why_dangerous}</p>
+                    <p><strong>📊 Statistic:</strong> ${r.statistic}</p>
+                    <p><strong>💡 What to do:</strong> ${r.advice}</p>
+                  </div>
+                </details>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      resDiv.innerHTML = `
+      <div class='theme-card theme-border rounded-xl p-6 text-left'>
+        <div class="flex items-start justify-between mb-4">
+          <div>
+            <h3 class='text-2xl font-bold theme-destructive mb-1'>🚨 Phishing Detected!</h3>
+            <p class='theme-destructive text-sm'>This URL appears to be malicious</p>
+          </div>
+          <div class="text-right">
+            <div class='text-3xl font-bold theme-destructive'>${safetyScore}%</div>
+            <p class='text-xs theme-destructive'>Safety Score</p>
+          </div>
+        </div>
+        <div class="mt-4">
+          <h4 class="font-semibold theme-destructive mb-3">Why this URL is dangerous:</h4>
+          ${reasons}
+        </div>
+        <div class="mt-4 pt-4" style="border-top:1px solid var(--color-border)">
+          <p class="text-xs theme-destructive"><strong>⚠️ Warning:</strong> Do not enter personal information, passwords, or payment details on this website.</p>
+        </div>
+      </div>`;
+    } else {
+      const safetyScore = Math.round((1 - data.confidence) * 100);
+      resDiv.innerHTML = `
+      <div class='theme-card theme-border rounded-xl p-6 text-left'>
+        <div class="flex items-start justify-between">
+          <div>
+            <h3 class='text-2xl font-bold theme-success mb-1'>✅ This URL Looks Safe</h3>
+            <p class='theme-text-muted text-sm'>No suspicious patterns detected in this URL</p>
+          </div>
+          <div class="text-right">
+            <div class='text-3xl font-bold theme-success'>${safetyScore}%</div>
+            <p class='text-xs theme-text-muted'>Safety Score</p>
+          </div>
+        </div>
+        <div class="mt-4 pt-4" style="border-top:1px solid var(--color-border)">
+          <p class="text-xs theme-text-muted"><strong>ℹ️ Note:</strong> While this URL appears safe, always verify the website's legitimacy before sharing sensitive information.</p>
+        </div>
+      </div>`;
+    }
+  }
+</script>
+{% endblock %}

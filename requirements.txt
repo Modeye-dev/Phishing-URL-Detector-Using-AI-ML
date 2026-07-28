@@ -1,0 +1,12 @@
+flask
+flask-sqlalchemy
+flask-login
+flask-wtf
+email_validator
+fpdf
+Flask-Mail
+tldextract
+joblib
+scikit-learn
+pandas
+numpy

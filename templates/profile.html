@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="relative z-10 pt-32 px-6 pb-12 max-w-4xl mx-auto">
+    <h1 class="text-3xl font-bold theme-text-primary mb-8">User Profile</h1>
+
+    <div class="grid md:grid-cols-3 gap-8">
+        <!-- Profile Card -->
+        <div class="md:col-span-1">
+            <div class="theme-card rounded-xl p-6 border theme-border shadow-sm text-center">
+                <div class="relative inline-block mb-4">
+                    {% if current_user.profile_image %}
+                    <img src="{{ url_for('static', filename='uploads/avatars/' + current_user.profile_image) }}"
+                        alt="Profile"
+                        class="w-32 h-32 rounded-full object-cover border-4 border-gray-200 dark:border-gray-700">
+                    {% else %}
+                    <img src="https://www.gravatar.com/avatar/{{ current_user.email|lower|hash_md5 }}?d=mp&s=200"
+                        alt="Profile"
+                        class="w-32 h-32 rounded-full object-cover border-4 border-gray-200 dark:border-gray-700">
+                    {% endif %}
+                    <label for="avatar-upload"
+                        class="absolute bottom-0 right-0 bg-blue-500 text-white p-2 rounded-full cursor-pointer hover:bg-blue-600 transition shadow-md"
+                        title="Change Avatar">
+                        <i class="fas fa-camera"></i>
+                    </label>
+                </div>
+                <h2 class="text-xl font-bold theme-text-primary">{{ current_user.username }}</h2>
+                <p class="theme-text-muted text-sm">{{ current_user.email }}</p>
+
+                <form action="{{ url_for('update_avatar') }}" method="POST" enctype="multipart/form-data"
+                    class="hidden">
+                    <input type="file" id="avatar-upload" name="avatar" accept="image/*" onchange="this.form.submit()">
+                </form>
+            </div>
+        </div>
+
+        <!-- Settings Form -->
+        <div class="md:col-span-2">
+            <div class="theme-card rounded-xl p-8 border theme-border shadow-sm">
+                <h3 class="text-xl font-bold theme-text-primary mb-6">Account Settings</h3>
+
+                <form action="{{ url_for('update_profile') }}" method="POST" class="space-y-6">
+                    <div class="grid md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-medium theme-text-muted mb-2">Username</label>
+                            <input type="text" name="username" value="{{ current_user.username }}"
+                                class="w-full p-3 rounded-lg theme-input outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium theme-text-muted mb-2">Email</label>
+                            <input type="email" name="email" value="{{ current_user.email }}" readonly
+                                class="w-full p-3 rounded-lg theme-input outline-none focus:ring-2 focus:ring-blue-500 cursor-not-allowed opacity-60">
+                        </div>
+                    </div>
+
+                    <div class="my-6 pt-6">
+                        <h4 class="text-lg font-semibold theme-text-primary mb-4">Change Password</h4>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium theme-text-muted mb-2">New Password</label>
+                                <input type="password" name="password" placeholder="Leave blank to keep current"
+                                    class="w-full p-3 rounded-lg theme-input outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium theme-text-muted mb-2">Confirm Password</label>
+                                <input type="password" name="confirm_password" placeholder="Confirm new password"
+                                    class="w-full p-3 rounded-lg theme-input outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end">
+                        <button type="submit"
+                            class="btn-primary px-6 py-3 rounded-lg font-semibold shadow-md hover:shadow-lg transition glow-effect">
+                            Save Changes
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="relative z-10 pt-32 px-6 pb-12 max-w-7xl mx-auto">
+    <h1 class="text-3xl font-bold theme-text-primary mb-8">Dashboard</h1>
+
+    <!-- Stats Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+        <div class="theme-card rounded-xl p-6 border theme-border shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="theme-text-muted font-medium">Total Scans</h3>
+                <i class="fas fa-search text-blue-500 bg-blue-100 dark:bg-blue-900/30 p-2 rounded-lg"></i>
+            </div>
+            <p class="text-3xl font-bold theme-text-primary">{{ total_scans }}</p>
+        </div>
+        <div class="theme-card rounded-xl p-6 border theme-border shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="theme-text-muted font-medium">Phishing Detected</h3>
+                <i class="fas fa-exclamation-triangle text-red-500 bg-red-100 dark:bg-red-900/30 p-2 rounded-lg"></i>
+            </div>
+            <p class="text-3xl font-bold theme-text-primary">{{ phishing_count }}</p>
+        </div>
+        <div class="theme-card rounded-xl p-6 border theme-border shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="theme-text-muted font-medium">Safe URLs</h3>
+                <i class="fas fa-check-circle text-green-500 bg-green-100 dark:bg-green-900/30 p-2 rounded-lg"></i>
+            </div>
+            <p class="text-3xl font-bold theme-text-primary">{{ safe_count }}</p>
+        </div>
+    </div>
+
+    <!-- Recent Scans Table -->
+    <div class="theme-card rounded-xl border theme-border shadow-sm overflow-hidden">
+        <div class="p-6 border-b theme-border flex justify-between items-center">
+            <h2 class="text-xl font-bold theme-text-primary">Recent Scans</h2>
+            <a href="{{ url_for('export_pdf') }}"
+                class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors shadow-sm">
+                <i class="fas fa-file-pdf mr-2"></i> Export PDF
+            </a>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-gray-50 dark:bg-gray-800/50 text-xs uppercase table-header-custom">
+                        <th class="px-6 py-4 font-semibold">URL</th>
+                        <th class="px-6 py-4 font-semibold">Result</th>
+                        <th class="px-6 py-4 font-semibold">Date</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y theme-border">
+                    {% for scan in scans %}
+                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/30 transition-colors">
+                        <td class="px-6 py-4 theme-text-primary truncate max-w-md" title="{{ scan.url }}">
+                            {{ scan.url }}
+                        </td>
+                        <td class="px-6 py-4">
+                            {% if scan.result == 'Phishing' %}
+                            <span
+                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">
+                                Phishing
+                            </span>
+                            {% else %}
+                            <span
+                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
+                                Safe
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 theme-text-muted text-sm">
+                            {{ scan.timestamp.strftime('%Y-%m-%d %H:%M') }}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="3" class="px-6 py-8 text-center theme-text-muted">
+                            No scans yet. <a href="{{ url_for('home') }}" class="text-blue-500 hover:underline">Scan
+                                your first URL</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

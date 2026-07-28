@@ -1,0 +1,190 @@
+
+
+# 🧭 PHISHING DETECTOR — EASY SETUP & RUN GUIDE (For Client)
+
+This guide helps you install everything and run the **Phishing Detector Web App** on your own computer.
+
+You **don’t need any coding knowledge** — just follow these steps carefully.
+
+---
+
+## 🪄 Step 1 — Check if Python is Installed
+
+### ▶ For Windows:
+
+1. Press the **Windows key** and type **cmd** → open *Command Prompt*.
+2. Type this and press **Enter**:
+
+   ```
+   python --version
+   ```
+3. If you see something like **Python 3.10.5**, great!
+4. If not installed, go to [https://www.python.org/downloads/windows](https://www.python.org/downloads/windows),
+   download the latest version, and **check the box “Add Python to PATH”** during installation.
+
+---
+
+## 🗂️ Step 2 — Open the Project Folder
+
+1. Locate your folder named **phishing-detector**.
+2. Right-click inside it → choose **Open PowerShell window here** or **Open in Terminal**.
+3. You should now see something like this:
+
+   ```
+   PS C:\Users\YourName\phishing-detector>
+   ```
+
+---
+
+## 🌱 Step 3 — Create and Activate Virtual Environment
+
+This makes sure all project libraries install in a safe place.
+
+### Copy and run these two commands one by one:
+
+```
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+```
+
+If you see an error about “execution policy,” run this command first:
+
+```
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+```
+
+Then re-run:
+
+```
+.\venv\Scripts\Activate.ps1
+```
+
+Now your terminal should look like this:
+
+```
+(venv) PS C:\Users\YourName\phishing-detector>
+```
+
+✅ That means it’s active!
+
+---
+
+## ⚙️ Step 4 — Upgrade pip (the installer)
+
+```
+python -m pip install --upgrade pip setuptools wheel
+```
+
+---
+
+## 📦 Step 5 — Install Required Libraries
+
+Copy and paste this one line:
+
+```
+pip install pandas scikit-learn flask joblib tldextract reportlab
+```
+
+Wait for it to finish — this may take 2–5 minutes depending on your internet.
+
+✅ Once done, your system is ready.
+
+---
+
+## 🧠 Step 6 — Train the Model (Only once)
+
+If your folder already contains **model.pkl** and **vectorizer.pkl**, skip this step.
+
+Otherwise, type this:
+
+```
+python train_model.py
+```
+
+Wait until you see:
+
+```
+✅ Model and vectorizer saved successfully!
+```
+
+That means your model is trained and ready.
+
+---
+
+## 🚀 Step 7 — Run the Web App
+
+Now type:
+
+```
+python app.py
+```
+
+If everything is fine, you’ll see:
+
+```
+Running on http://127.0.0.1:5000
+```
+
+---
+
+## 🌐 Step 8 — Open the Web App
+
+1. Open your browser (Chrome, Edge, or Firefox).
+2. In the address bar, type:
+
+   ```
+   http://127.0.0.1:5000
+   ```
+3. Press Enter.
+
+🎉 Your **Phishing Detector Web App** will open!
+
+You can now enter any URL to check if it’s **Safe** or **Malicious**.
+
+---
+
+## 🧩 Step 9 — Stop the Web App
+
+When done, go back to the terminal window running the app and press:
+
+```
+Ctrl + C
+```
+
+That will stop the app.
+
+---
+
+## 🧰 Step 10 — Common Fixes (If Something Goes Wrong)
+
+| Problem                               | What to Do                                                                                         |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| ❌ `'python' is not recognized`        | Install Python from python.org and restart your PC                                                 |
+| ⚠️ `ModuleNotFoundError`              | Run the install command again: `pip install pandas scikit-learn flask joblib tldextract reportlab` |
+| ⚠️ `UnpicklingError` when running app | Delete `model.pkl` and `vectorizer.pkl`, then re-run `python train_model.py`                       |
+| ⚠️ `Access denied` error              | Run PowerShell as **Administrator** and try again                                                  |
+| ⚠️ Browser not opening                | Manually go to `http://127.0.0.1:5000`                                                             |
+
+---
+
+## 🧾 Step 11 — Quick Recap (Cheat Sheet)
+
+| Step | Command                                                             | Purpose                       |
+| ---- | ------------------------------------------------------------------- | ----------------------------- |
+| 1    | `python -m venv venv`                                               | Create virtual environment    |
+| 2    | `.\venv\Scripts\Activate.ps1`                                       | Activate it                   |
+| 3    | `python -m pip install --upgrade pip setuptools wheel`              | Upgrade tools                 |
+| 4    | `pip install pandas scikit-learn flask joblib tldextract reportlab` | Install libraries             |
+| 5    | `python train_model.py`                                             | Train model (first time only) |
+| 6    | `python app.py`                                                     | Run the web app               |
+| 7    | Open browser → `http://127.0.0.1:5000`                              | Use the app                   |
+
+---
+
+## ✅ That’s it!
+
+Your **Phishing Detector** web app is now ready and working on your system.
+You can test URLs, visualize results, and see intelligent reasons for detection.
+
+---
+

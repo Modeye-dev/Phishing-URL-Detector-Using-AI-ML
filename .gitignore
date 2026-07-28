@@ -1,0 +1,17 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Environment
+.env
+
+# Database
+instance/
+*.db
+
+# Node
+node_modules/
+
+# VS Code
+.vscode/

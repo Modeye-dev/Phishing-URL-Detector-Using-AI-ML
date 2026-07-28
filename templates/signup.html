@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign Up - PhishGuard AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/theme.css">
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex items-center justify-center theme-bg relative overflow-hidden">
+    <!-- Bouncing balls background -->
+    <canvas data-bouncing-balls id="hero-canvas"
+        style="position:absolute; inset:0; width:100%; height:100%; display:block; z-index:0; pointer-events:none;"></canvas>
+
+    <div
+        class="w-full max-w-md p-8 space-y-6 theme-card rounded-2xl shadow-xl border border-gray-200 dark:border-gray-700 relative z-10">
+        <div class="text-center">
+            <h1 class="text-3xl font-bold theme-text-primary">Create Account</h1>
+            <p class="theme-text-muted mt-2">Join PhishGuard AI today</p>
+        </div>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="space-y-2">
+            {% for category, message in messages %}
+            <div class="p-3 rounded-lg text-sm font-medium border theme-border
+                    {% if category == 'success' %} bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100
+                    {% elif category == 'danger' %} bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100
+                    {% else %} bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100 {% endif %}">
+                {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <form method="POST" action="" class="space-y-4">
+            {{ form.hidden_tag() }}
+
+            <div>
+                <label class="block text-sm font-medium theme-text-primary mb-1">Username</label>
+                {{ form.username(class="w-full px-4 py-2 rounded-lg theme-input focus:ring-2 focus:ring-gray-500
+                outline-none transition-all") }}
+                {% for error in form.username.errors %}
+                <span class="text-gray-500 text-xs">{{ error }}</span>
+                {% endfor %}
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium theme-text-primary mb-1">Email Address</label>
+                {{ form.email(class="w-full px-4 py-2 rounded-lg theme-input focus:ring-2 focus:ring-gray-500
+                outline-none transition-all") }}
+                {% for error in form.email.errors %}
+                <span class="text-gray-500 text-xs">{{ error }}</span>
+                {% endfor %}
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium theme-text-primary mb-1">Password</label>
+                {{ form.password(class="w-full px-4 py-2 rounded-lg theme-input focus:ring-2 focus:ring-gray-500
+                outline-none transition-all") }}
+                <p class="text-xs theme-text-muted mt-1">Must be at least 8 characters.</p>
+                {% for error in form.password.errors %}
+                <span class="text-gray-500 text-xs">{{ error }}</span>
+                {% endfor %}
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium theme-text-primary mb-1">Confirm Password</label>
+                {{ form.confirm_password(class="w-full px-4 py-2 rounded-lg theme-input focus:ring-2 focus:ring-gray-500
+                outline-none transition-all") }}
+                {% for error in form.confirm_password.errors %}
+                <span class="text-gray-500 text-xs">{{ error }}</span>
+                {% endfor %}
+            </div>
+
+            {{ form.submit(class="w-full btn-primary py-3 rounded-lg font-semibold shadow-lg hover:shadow-xl
+            transition-all cursor-pointer") }}
+        </form>
+
+        <p class="text-center text-sm theme-text-muted">
+            Already have an account?
+            <a href="{{ url_for('login') }}" class="text-gray-600 dark:text-gray-400 font-medium hover:underline">Log
+                in</a>
+        </p>
+    </div>
+    <script src="/static/js/bouncing-balls.js"></script>
+</body>
+
+</html>
