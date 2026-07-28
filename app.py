@@ -27,8 +27,8 @@ except Exception as e:
     raise SystemExit(1)
 
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'your_secret_key_here'
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///phishguard.db'
+app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'dev-secret-key')
+app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL', 'sqlite:///phishguard.db')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 # Upload Config
