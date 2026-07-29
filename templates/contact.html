@@ -7,6 +7,7 @@
         <p class="theme-text-muted text-center mb-8">Have questions or feedback? Send us a message!</p>
 
         <form action="{{ url_for('contact') }}" method="POST" class="space-y-6">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
             <div>
                 <label class="block text-sm font-medium theme-text-muted mb-2">Your Name</label>
                 <input type="text" name="name" required

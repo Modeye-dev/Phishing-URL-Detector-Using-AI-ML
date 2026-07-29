@@ -1,23 +1,39 @@
 
+import sys, io
+
+# Fix Windows console encoding for emoji/unicode characters
+if sys.stdout.encoding != 'utf-8':
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+if sys.stderr.encoding != 'utf-8':
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
+
 from flask import Flask, render_template, request, jsonify, flash, redirect, url_for, send_file
-import joblib, re, tldextract, random, time
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+from flask_wtf.csrf import CSRFProtect
+import joblib, re, tldextract
 import os
 import hashlib
-from datetime import datetime
-from flask_sqlalchemy import SQLAlchemy
+import secrets
+from datetime import datetime, timezone, timedelta
+from typing import cast
 from flask_login import LoginManager, login_user, login_required, logout_user, current_user
-from flask_wtf import FlaskForm
-from wtforms import StringField, PasswordField, SubmitField
-from wtforms.validators import DataRequired, Email, EqualTo, Length
 from werkzeug.utils import secure_filename
 from fpdf import FPDF
 from flask_mail import Mail, Message
 
 from models import db, User, ScanHistory, ContactMessage
-from forms import SignupForm, LoginForm
+from forms import SignupForm, LoginForm, ForgotPasswordForm, ResetPasswordForm
 
 # ---------- Load Unified Model (model + vectorizer) ----------
 try:
+    import warnings
+    warnings.filterwarnings("ignore", category=UserWarning)
+    try:
+        from sklearn.exceptions import InconsistentVersionWarning
+        warnings.filterwarnings("ignore", category=InconsistentVersionWarning)
+    except Exception:
+        pass
     bundle = joblib.load("phishguard.model")
     model = bundle["model"]
     vectorizer = bundle["vectorizer"]
@@ -25,17 +41,6 @@ try:
 except Exception as e:
     print(f"❌ Failed to load model: {e}")
     raise SystemExit(1)
-
-app = Flask(__name__)
-app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'dev-secret-key')
-app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL', 'sqlite:///phishguard.db')
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-
-# Upload Config
-UPLOAD_FOLDER = 'static/uploads/avatars'
-ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif'}
-app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 # ---------- Load Environment Variables ----------
 def load_env():
@@ -48,6 +53,30 @@ def load_env():
                 key, value = line.split('=', 1)
                 os.environ[key.strip()] = value.strip()
 load_env()
+
+app = Flask(__name__)
+app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'dev-secret-key')
+app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL', 'postgresql://postgres:postgres@localhost:5432/phishguard')
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+# OWASP A01/A04: Enforce max upload & body size (5 MB)
+app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024
+
+# OWASP A02: Secure Session Cookie Hardening
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['REMEMBER_COOKIE_HTTPONLY'] = True
+app.config['REMEMBER_COOKIE_SAMESITE'] = 'Lax'
+
+# Initialize Rate Limiter & CSRF Protection
+limiter = Limiter(key_func=get_remote_address, app=app, default_limits=["200 per minute"])
+csrf = CSRFProtect(app)
+
+# Upload Config
+UPLOAD_FOLDER = 'static/uploads/avatars'
+ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif'}
+app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 # Mail Config
 app.config['MAIL_SERVER'] = os.getenv('MAIL_SERVER', 'smtp.gmail.com')
@@ -65,6 +94,33 @@ login_manager.login_view = 'login'
 @login_manager.user_loader
 def load_user(user_id):
     return db.session.get(User, int(user_id))
+
+def get_current_user() -> User:
+    return cast(User, current_user)
+
+def sanitize_pdf_text(s: str) -> str:
+    """Strip characters outside Latin-1 to prevent FPDF encoding errors and PDF injection."""
+    if not s:
+        return ""
+    return ''.join(c for c in s if ord(c) < 256)
+
+# ---------- OWASP A05: HTTP Security Headers Middleware ----------
+@app.after_request
+def add_security_headers(response):
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Frame-Options'] = 'SAMEORIGIN'
+    response.headers['X-XSS-Protection'] = '1; mode=block'
+    response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+    response.headers['Permissions-Policy'] = 'geolocation=(), microphone=(), camera=()'
+    response.headers['Content-Security-Policy'] = (
+        "default-src 'self' https:; "
+        "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; "
+        "style-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com; "
+        "img-src 'self' data: https: blob:; "
+        "connect-src 'self'"
+    )
+    return response
 
 # ... (rest of the file) ...
 
@@ -248,10 +304,13 @@ def generate_reasons(url, prob):
 
 # ---------- Auth Routes ----------
 @app.route("/signup", methods=["GET", "POST"])
+@limiter.limit("5 per minute")
 def signup():
     form = SignupForm()
     if form.validate_on_submit():
-        user = User(username=form.username.data, email=form.email.data)
+        # Auto-generate username from email prefix
+        email_prefix = form.email.data.split('@')[0]
+        user = User(username=email_prefix, email=form.email.data)
         user.set_password(form.password.data)
         db.session.add(user)
         db.session.commit()
@@ -260,13 +319,18 @@ def signup():
     return render_template('signup.html', form=form)
 
 @app.route("/login", methods=["GET", "POST"])
+@limiter.limit("5 per minute")
 def login():
     form = LoginForm()
     if form.validate_on_submit():
         user = User.query.filter_by(email=form.email.data).first()
         if user and user.check_password(form.password.data):
             login_user(user)
-            return redirect(url_for('home'))
+            # OWASP A01 / A07: Open Redirect Protection
+            next_page = request.args.get('next')
+            if not next_page or not next_page.startswith('/') or next_page.startswith('//'):
+                next_page = url_for('home')
+            return redirect(next_page)
         flash('Invalid email or password.', 'danger')
     return render_template('login.html', form=form)
 
@@ -276,10 +340,75 @@ def logout():
     logout_user()
     return redirect(url_for('login'))
 
+# ---------- Forgot / Reset Password Routes ----------
+@app.route("/forgot-password", methods=["GET", "POST"])
+@limiter.limit("3 per minute")
+def forgot_password():
+    form = ForgotPasswordForm()
+    if form.validate_on_submit():
+        user = User.query.filter_by(email=form.email.data).first()
+        if user:
+            # Generate a secure token
+            token = secrets.token_urlsafe(32)
+            user.reset_token = token
+            user.reset_token_expiry = datetime.now(timezone.utc) + timedelta(hours=1)
+            db.session.commit()
+            
+            # Send reset email
+            try:
+                reset_url = url_for('reset_password', token=token, _external=True)
+                msg = Message(
+                    subject="PhishGuard AI - Password Reset Request",
+                    sender=app.config['MAIL_USERNAME'],
+                    recipients=[user.email]
+                )
+                msg.body = f"""Hello {user.username or user.email},
+
+You requested a password reset for your PhishGuard AI account.
+
+Click the link below to reset your password:
+{reset_url}
+
+This link will expire in 1 hour.
+
+If you did not request this, please ignore this email.
+
+— PhishGuard AI Team"""
+                mail.send(msg)
+                print(f"✅ Password reset email sent to {user.email}")
+            except Exception as e:
+                print(f"❌ Failed to send reset email: {e}")
+        
+        # Always show the same message (prevents email enumeration)
+        flash('If an account with that email exists, a password reset link has been sent.', 'success')
+        return redirect(url_for('forgot_password'))
+    
+    return render_template('forgot_password.html', form=form)
+
+@app.route("/reset-password/<token>", methods=["GET", "POST"])
+def reset_password(token):
+    user = User.query.filter_by(reset_token=token).first()
+    
+    if not user or not user.reset_token_expiry or user.reset_token_expiry < datetime.now(timezone.utc):
+        flash('Invalid or expired reset link. Please request a new one.', 'danger')
+        return redirect(url_for('forgot_password'))
+    
+    form = ResetPasswordForm()
+    if form.validate_on_submit():
+        user.set_password(form.password.data)
+        user.reset_token = None
+        user.reset_token_expiry = None
+        db.session.commit()
+        flash('Password reset successful! Please log in with your new password.', 'success')
+        return redirect(url_for('login'))
+    
+    return render_template('reset_password.html', form=form, token=token)
+
 @app.route("/dashboard")
 @login_required
 def dashboard():
-    scans = ScanHistory.query.filter_by(user_id=current_user.id).order_by(ScanHistory.timestamp.desc()).all()
+    user = get_current_user()
+    scans = ScanHistory.query.filter_by(user_id=user.id).order_by(ScanHistory.timestamp.desc()).all()
     total_scans = len(scans)
     phishing_count = sum(1 for s in scans if s.result == 'Phishing')
     safe_count = total_scans - phishing_count
@@ -307,25 +436,27 @@ def profile():
 @app.route("/update_profile", methods=["POST"])
 @login_required
 def update_profile():
+    user = get_current_user()
     username = request.form.get('username')
     email = request.form.get('email')
     password = request.form.get('password')
     confirm_password = request.form.get('confirm_password')
 
-    if username: current_user.username = username
-    if email: current_user.email = email
+    if username: user.username = username
+    if email: user.email = email
     
     if password:
         if password != confirm_password:
             flash('Passwords do not match!', 'error')
             return redirect(url_for('profile'))
-        current_user.set_password(password)
+        user.set_password(password)
     
     try:
         db.session.commit()
         flash('Profile updated successfully!', 'success')
-    except:
+    except Exception as e:
         db.session.rollback()
+        print(f"❌ Error updating profile: {e}")
         flash('Error updating profile. Username or Email may already exist.', 'error')
     
     return redirect(url_for('profile'))
@@ -341,9 +472,10 @@ def update_avatar():
         flash('No selected file', 'error')
         return redirect(url_for('profile'))
     if file and allowed_file(file.filename):
-        filename = secure_filename(f"user_{current_user.id}_{file.filename}")
+        user = get_current_user()
+        filename = secure_filename(f"user_{user.id}_{file.filename}")
         file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
-        current_user.profile_image = filename
+        user.profile_image = filename
         db.session.commit()
         flash('Avatar updated!', 'success')
     else:
@@ -354,7 +486,8 @@ def update_avatar():
 @app.route("/export/pdf")
 @login_required
 def export_pdf():
-    scans = ScanHistory.query.filter_by(user_id=current_user.id).order_by(ScanHistory.timestamp.desc()).all()
+    user = get_current_user()
+    scans = ScanHistory.query.filter_by(user_id=user.id).order_by(ScanHistory.timestamp.desc()).all()
     
     pdf = FPDF()
     pdf.add_page()
@@ -362,13 +495,13 @@ def export_pdf():
     
     # Title
     pdf.set_font("Arial", 'B', 16)
-    pdf.cell(200, 10, txt="PhishGuard AI - Scan History", ln=True, align='C')
+    pdf.cell(200, 10, "PhishGuard AI - Scan History", ln=True, align='C')
     pdf.ln(10)
     
     # User Info
     pdf.set_font("Arial", size=12)
-    pdf.cell(200, 10, txt=f"User: {current_user.username} ({current_user.email})", ln=True, align='L')
-    pdf.cell(200, 10, txt=f"Date: {datetime.utcnow().strftime('%Y-%m-%d')}", ln=True, align='L')
+    pdf.cell(200, 10, f"User: {sanitize_pdf_text(str(user.username))} ({sanitize_pdf_text(user.email)})", ln=True, align='L')
+    pdf.cell(200, 10, f"Date: {datetime.now(timezone.utc).strftime('%Y-%m-%d')}", ln=True, align='L')
     pdf.ln(10)
     
     # Table Header
@@ -419,7 +552,7 @@ def export_pdf():
         pdf.set_text_color(0, 0, 0)
         pdf.cell(40, row_height, scan.timestamp.strftime('%Y-%m-%d %H:%M'), 1, 1, 'C')
         
-    filename = f"scan_history_{current_user.id}.pdf"
+    filename = f"scan_history_{user.id}.pdf"
     path = os.path.join("static", filename)
     pdf.output(path)
     
@@ -428,11 +561,15 @@ def export_pdf():
 # ---------- Contact Route ----------
 
 @app.route("/predict", methods=["POST"])
+@limiter.limit("30 per minute")
+@csrf.exempt
 def predict():
     data = request.get_json()
     url = data.get("url", "").strip()
     if not url:
         return jsonify({"error": "No URL provided."}), 400
+    if len(url) > 2048:
+        return jsonify({"error": "URL exceeds maximum allowed length (2048 characters)."}), 400
 
     vec = vectorizer.transform([url])
     pred = int(model.predict(vec)[0])
@@ -443,8 +580,9 @@ def predict():
     
     # Save to history if user is logged in
     if current_user.is_authenticated:
+        user = get_current_user()
         result_text = "Phishing" if pred == 1 else "Safe"
-        scan = ScanHistory(user_id=current_user.id, url=url, result=result_text)
+        scan = ScanHistory(user_id=user.id, url=url, result=result_text)
         db.session.add(scan)
         db.session.commit()
         

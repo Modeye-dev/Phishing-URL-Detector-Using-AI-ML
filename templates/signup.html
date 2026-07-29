@@ -46,14 +46,6 @@
         <form method="POST" action="" class="space-y-4">
             {{ form.hidden_tag() }}
 
-            <div>
-                <label class="block text-sm font-medium theme-text-primary mb-1">Username</label>
-                {{ form.username(class="w-full px-4 py-2 rounded-lg theme-input focus:ring-2 focus:ring-gray-500
-                outline-none transition-all") }}
-                {% for error in form.username.errors %}
-                <span class="text-gray-500 text-xs">{{ error }}</span>
-                {% endfor %}
-            </div>
 
             <div>
                 <label class="block text-sm font-medium theme-text-primary mb-1">Email Address</label>

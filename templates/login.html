@@ -68,7 +68,7 @@
                 <label class="flex items-center theme-text-muted">
                     <input type="checkbox" class="mr-2 rounded theme-input"> Remember me
                 </label>
-                <a href="#" class="text-gray-600 dark:text-gray-400 hover:underline">Forgot password?</a>
+                <a href="{{ url_for('forgot_password') }}" class="text-gray-600 dark:text-gray-400 hover:underline">Forgot password?</a>
             </div>
 
             {{ form.submit(class="w-full btn-primary py-3 rounded-lg font-semibold shadow-lg hover:shadow-xl

@@ -24,11 +24,12 @@
                         <i class="fas fa-camera"></i>
                     </label>
                 </div>
-                <h2 class="text-xl font-bold theme-text-primary">{{ current_user.username }}</h2>
+                <h2 class="text-xl font-bold theme-text-primary">{{ current_user.username or current_user.email.split('@')[0] }}</h2>
                 <p class="theme-text-muted text-sm">{{ current_user.email }}</p>
 
                 <form action="{{ url_for('update_avatar') }}" method="POST" enctype="multipart/form-data"
                     class="hidden">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                     <input type="file" id="avatar-upload" name="avatar" accept="image/*" onchange="this.form.submit()">
                 </form>
             </div>
@@ -40,6 +41,7 @@
                 <h3 class="text-xl font-bold theme-text-primary mb-6">Account Settings</h3>
 
                 <form action="{{ url_for('update_profile') }}" method="POST" class="space-y-6">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                     <div class="grid md:grid-cols-2 gap-6">
                         <div>
                             <label class="block text-sm font-medium theme-text-muted mb-2">Username</label>
