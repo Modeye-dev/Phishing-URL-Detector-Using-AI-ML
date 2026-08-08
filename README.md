@@ -2,8 +2,6 @@
 
 An AI-powered phishing URL detection platform that uses Machine Learning to identify malicious URLs with detailed security explanations.
 
-🌐 Live Demo
-https://phishing-url-detector-using-ai-ml.onrender.com
 
 GitHub
 https://github.com/Modeye-dev/Phishing-URL-Detector-Using-AI-ML
